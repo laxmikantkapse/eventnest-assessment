@@ -32,6 +32,7 @@ RSpec.describe Event, type: :model do
 
   describe "scopes" do
     it "returns upcoming published events" do
+      Event.destroy_all
       past_event = create(:event, starts_at: 1.week.ago, ends_at: 1.week.ago + 3.hours)
       future_event1 = create(:event, starts_at: 1.week.from_now, ends_at: 1.week.from_now + 3.hours)
       future_event2 = create(:event, starts_at: 2.weeks.from_now, ends_at: 2.weeks.from_now + 3.hours)

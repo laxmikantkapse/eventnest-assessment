@@ -1,4 +1,5 @@
 class TicketTier < ApplicationRecord
+  class InsufficientTicketsError < StandardError; end
   belongs_to :event
   has_many :order_items
 
@@ -15,11 +16,15 @@ class TicketTier < ApplicationRecord
   end
 
   def reserve_tickets!(count)
-    if available_quantity >= count
-      self.sold_count += count
-      save!
-    else
-      raise "Not enough tickets available"
+    updated_rows = TicketTier
+      .where(id: id)
+      .where("quantity - sold_count >= ?", count)
+      .update_all("sold_count = sold_count + #{count}")
+  
+    if updated_rows == 0
+      raise InsufficientTicketsError, "Not enough tickets available for '#{name}'"
     end
+  
+    reload  # refresh in-memory object to reflect new sold_count
   end
 end

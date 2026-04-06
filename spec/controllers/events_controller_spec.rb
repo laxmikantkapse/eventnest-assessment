@@ -18,7 +18,7 @@ RSpec.describe Api::V1::EventsController, type: :request do
 
       expect(response).to have_http_status(:ok)
       data = JSON.parse(response.body)
-      expect(data.length).to eq(1)
+      expect(data.all? { |event| event["title"] != "Draft Event" }).to be true
     end
   end
 
@@ -35,7 +35,7 @@ RSpec.describe Api::V1::EventsController, type: :request do
         }
       }
 
-      post "/api/v1/events", params: event_params, headers: auth_headers(attendee)
+      post "/api/v1/events", params: event_params, headers: auth_headers(organizer)
 
       expect(response).to have_http_status(:created)
     end

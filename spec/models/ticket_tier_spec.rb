@@ -28,7 +28,7 @@ RSpec.describe TicketTier, type: :model do
 
     it "raises when not enough tickets" do
       tier = create(:ticket_tier, quantity: 10, sold_count: 8)
-      expect { tier.reserve_tickets!(5) }.to raise_error(RuntimeError)
+      expect { tier.reserve_tickets!(5) }.to raise_error(TicketTier::InsufficientTicketsError)
     end
   end
 end

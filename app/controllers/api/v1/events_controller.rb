@@ -1,13 +1,13 @@
 module Api
   module V1
     class EventsController < ApplicationController
-      skip_before_action :authenticate_user!, only: [:index, :show]
+      skip_before_action :authenticate_user!, only: [:index]
 
       def index
         events = Event.published.upcoming
 
         if params[:search].present?
-          events = events.where("title LIKE '%#{params[:search]}%' OR description LIKE '%#{params[:search]}%'")
+          events = events.where("title LIKE :q OR description LIKE :q", q: "%#{params[:search]}%")
         end
 
         if params[:category].present?
@@ -18,7 +18,7 @@ module Api
           events = events.where(city: params[:city])
         end
 
-        events = events.order(params[:sort_by] || "starts_at ASC")
+        events = events.includes(:user, :ticket_tiers).order(params[:sort_by] || "starts_at ASC")
 
         render json: events.map { |event|
           {
@@ -47,8 +47,16 @@ module Api
 
       def show
         event = Event.find(params[:id])
-
-        render json: {
+        
+        # Debug output
+        Rails.logger.debug "=== Event Show Debug ==="
+        Rails.logger.debug "Current user: #{current_user&.id}"
+        Rails.logger.debug "Current user role: #{current_user&.role}"
+        Rails.logger.debug "Event user_id: #{event.user_id}"
+        Rails.logger.debug "Is organizer? #{current_user&.organizer?}"
+        Rails.logger.debug "Owns event? #{event.user_id == current_user&.id}"
+        
+        data = {
           id: event.id,
           title: event.title,
           description: event.description,
@@ -73,9 +81,21 @@ module Api
             }
           }
         }
+      
+        if current_user && current_user.organizer? && event.user_id == current_user.id
+          data[:bookmark_count] = event.bookmarks.count
+          Rails.logger.debug "Added bookmark_count: #{data[:bookmark_count]}"
+        else
+          Rails.logger.debug "Not adding bookmark_count"
+        end
+      
+        render json: data
       end
 
       def create
+        unless current_user.organizer?
+          return render json: { error: "Only organizers can create events" }, status: :forbidden
+        end
         event = Event.new(event_params)
         event.user = current_user
 
@@ -87,7 +107,7 @@ module Api
       end
 
       def update
-        event = Event.find(params[:id])
+        event = current_user.events.find(params[:id])
 
         if event.update(event_params)
           render json: event
@@ -97,7 +117,7 @@ module Api
       end
 
       def destroy
-        event = Event.find(params[:id])
+        event = current_user.events.find(params[:id])
         event.destroy
         head :no_content
       end

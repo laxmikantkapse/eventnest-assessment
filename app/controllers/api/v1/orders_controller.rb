@@ -3,7 +3,7 @@ module Api
     class OrdersController < ApplicationController
 
       def index
-        orders = Order.all.order(created_at: :desc)
+        orders = current_user.orders.order(created_at: :desc)
 
         render json: orders.map { |order|
           {
@@ -17,10 +17,10 @@ module Api
           }
         }
       end
-
+      
       def show
-        order = Order.find(params[:id])
-
+        order = current_user.orders.find(params[:id])
+        
         render json: {
           id: order.id,
           confirmation_number: order.confirmation_number,
@@ -44,10 +44,12 @@ module Api
             provider_reference: order.payment.provider_reference
           } : nil
         }
+      rescue ActiveRecord::RecordNotFound
+        render json: { error: "Order not found" }, status: :not_found
       end
 
       def create
-        event = Event.find(params[:event_id])
+        order = current_user.orders.find(params[:id])
 
         order = Order.new(user: current_user, event: event)
 
@@ -75,10 +77,16 @@ module Api
         else
           render json: { errors: order.errors.full_messages }, status: :unprocessable_entity
         end
+      rescue TicketTier::InsufficientTicketsError => e
+        render json: { error: e.message }, status: :unprocessable_entity
+      
+      rescue ActiveRecord::RecordNotFound => e
+        render json: { error: "Resource not found: #{e.message}" }, status: :not_found
       end
 
       def cancel
-        order = Order.find(params[:id])
+        # FIX: Scope the order to current user to prevent IDOR
+        order = current_user.orders.find(params[:id])
 
         if order.status == "confirmed" || order.status == "pending"
           order.cancel!
@@ -86,6 +94,8 @@ module Api
         else
           render json: { error: "Cannot cancel order in #{order.status} status" }, status: :unprocessable_entity
         end
+      rescue ActiveRecord::RecordNotFound
+        render json: { error: "Order not found" }, status: :not_found
       end
     end
   end
