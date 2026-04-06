@@ -1,9 +1,11 @@
 # EventNest — Event Ticketing Platform API
 
-A Rails 7 API-only application for managing events, ticket sales, and orders.
+A Rails 7 API-only application for managing events,
+ticket sales, and orders.
+
+---
 
 ## Quick Setup (Docker — Recommended)
-
 ```bash
 # Clone and enter the repo
 git clone <repo-url> && cd eventnest
@@ -29,7 +31,7 @@ Requires: Ruby 3.2+, PostgreSQL 15+, Bundler
 chmod +x bin/setup
 ./bin/setup
 
-# Or do it manually:
+# Or manually:
 bundle install
 git config core.hooksPath .git-hooks
 rails db:create db:migrate db:seed
@@ -64,19 +66,24 @@ The seed file creates:
 
 All user passwords are: `password123`
 
+---
+
 ## Authentication
 
 Register or login to get a JWT token:
 
 ```bash
-# Login as an attendee
+# Login
 curl -X POST http://localhost:3000/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"ananya@example.com","password":"password123"}'
 
-# Use the returned token
-curl -H "Authorization: Bearer <token>" http://localhost:3000/api/v1/events
+# Use token
+curl -H "Authorization: Bearer <token>" \
+  http://localhost:3000/api/v1/events
 ```
+
+---
 
 ## API Endpoints
 
@@ -87,9 +94,10 @@ curl -H "Authorization: Bearer <token>" http://localhost:3000/api/v1/events
 ### Events
 - `GET /api/v1/events` — List published upcoming events (public)
 - `GET /api/v1/events/:id` — Event details (public)
-- `POST /api/v1/events` — Create event (authenticated)
-- `PUT /api/v1/events/:id` — Update event (authenticated)
-- `DELETE /api/v1/events/:id` — Delete event (authenticated)
+  - Includes `bookmark_count` only for the event's own organizer
+- `POST /api/v1/events` — Create event (organizers only)
+- `PUT /api/v1/events/:id` — Update event (event owner only)
+- `DELETE /api/v1/events/:id` — Delete event (event owner only)
 
 ### Ticket Tiers
 - `GET /api/v1/events/:event_id/ticket_tiers` — List tiers (public)
@@ -98,10 +106,17 @@ curl -H "Authorization: Bearer <token>" http://localhost:3000/api/v1/events
 - `DELETE /api/v1/events/:event_id/ticket_tiers/:id` — Delete tier (authenticated)
 
 ### Orders
-- `GET /api/v1/orders` — List orders (authenticated)
-- `GET /api/v1/orders/:id` — Order details (authenticated)
+- `GET /api/v1/orders` — List my orders (own orders only)
+- `GET /api/v1/orders/:id` — Order details (own orders only)
 - `POST /api/v1/orders` — Create order (authenticated)
-- `POST /api/v1/orders/:id/cancel` — Cancel order (authenticated)
+- `POST /api/v1/orders/:id/cancel` — Cancel order (own orders only)
+
+### Bookmarks
+- `POST /api/v1/events/:event_id/bookmark` — Bookmark event (attendees only)
+- `DELETE /api/v1/events/:event_id/bookmark` — Remove bookmark (attendees only)
+- `GET /api/v1/bookmarks` — List my bookmarks (attendees only)
+
+---
 
 ## Tech Stack
 
@@ -110,3 +125,45 @@ curl -H "Authorization: Bearer <token>" http://localhost:3000/api/v1/events
 - JWT authentication
 - Sidekiq (background jobs)
 - RSpec + FactoryBot (testing)
+
+---
+
+## AI Tool Conversation Tracking
+
+This repository is configured to automatically capture
+AI coding tool conversation history with each git commit.
+Includes conversations from Claude Code, Cursor, Aider,
+Continue.dev, Cody, Cline, and Windsurf.
+
+---
+
+## Assessment Notes
+
+### Bug Fixes Applied
+
+| # | Issue | File | Fix |
+|---|-------|------|-----|
+| 1 | Race condition overselling | ticket_tier.rb | Atomic update_all |
+| 2 | SQL injection in search | events_controller.rb | Parameterized query |
+| 3 | IDOR on order endpoints | orders_controller.rb | current_user scope |
+| 4 | Missing event authorization | events_controller.rb | Role + ownership check |
+| 5 | N+1 queries in events index | events_controller.rb | includes eager loading |
+| 6 | Synchronous geocoding | event.rb | after_commit + background job |
+| 7 | Synchronous emails | order.rb, event.rb | deliver_later |
+
+### New Feature — Bookmarks
+
+- `Bookmark` model with DB-level uniqueness on `[user_id, event_id]`
+- Only attendees can bookmark
+- Organizers see bookmark count on their own events
+- Full RSpec coverage: happy path, duplicate, auth edge cases
+
+### What I Would Do Next
+
+- Rate limiting on auth endpoints
+- Pagination on events index
+- Proper geocoding with geocoder gem
+- Integration tests for complete order flow
+
+### AI Tools Used
+
